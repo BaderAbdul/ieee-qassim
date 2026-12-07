@@ -8,6 +8,14 @@ test('Arabic-only names reject mixed-language input', () => {
   assert.equal(arabicTemplateName('   '), false);
 });
 
+test('certificate QR uses transparent backgrounds and a white border', () => {
+  const field = newField('certificate.QR');
+  assert.equal(field.qrBackgroundOpacity, 0);
+  assert.equal(field.qrBorderColor, '#ffffff');
+  assert.equal(field.qrBorderWidth, 2);
+  assert.deepEqual(qrGeometry({ ...field, qrBorderWidth: 0 }), qrGeometry(field));
+});
+
 test('gender conditions and unspecified fallback match server behavior', () => {
   const field = newField('conditional');
   field.fallback = 'المشارك';

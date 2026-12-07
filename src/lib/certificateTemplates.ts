@@ -52,7 +52,7 @@ export function testSources(fields: TemplateField[]): Source[] {
 }
 export function qrGeometry(field: TemplateField) {
   const size = field.qrSize ?? 80;
-  const available = (size - 2 * (field.qrBorderWidth ?? 0)) / (field.qrShape === 'circle' ? Math.sqrt(2) : 1);
+  const available = (size - 2 * Math.max(2, field.qrBorderWidth ?? 2)) / (field.qrShape === 'circle' ? Math.sqrt(2) : 1);
   const inner = available - 2 * (field.qrPadding ?? 0);
   return { inset: (size - inner) / 2, inner };
 }
@@ -61,6 +61,6 @@ export function newField(source: Source): TemplateField {
   return { id: crypto.randomUUID(), label: source === 'conditional' ? 'صيغة المخاطبة' : source, source,
     x: 50, y: 50, fontSize: 24, align: 'center', color: '#172554', bold: false,
     ...(source === 'literal' ? { value: '' } : {}),
-    ...(source === 'certificate.QR' ? { qrSize: 80, qrForeground: '#000000', qrBackground: '#ffffff', qrBackgroundOpacity: 1, qrShape: 'square', qrBorderColor: '#000000', qrBorderWidth: 0, qrPadding: 4, qrLevel: 'M' } : { maxWidth: 60, direction: source === 'student.name' || source.startsWith('event.') || source === 'certificate.UUID' ? 'ltr' : 'auto' }),
+    ...(source === 'certificate.QR' ? { qrSize: 80, qrForeground: '#000000', qrBackground: '#ffffff', qrBackgroundOpacity: 0, qrShape: 'square', qrBorderColor: '#ffffff', qrBorderWidth: 2, qrPadding: 4, qrLevel: 'M' } : { maxWidth: 60, direction: source === 'student.name' || source.startsWith('event.') || source === 'certificate.UUID' ? 'ltr' : 'auto' }),
     ...(source === 'conditional' ? { conditionSource: 'student.gender' as Source, rules: [{ equals: 'male', text: 'الطالب' }, { equals: 'female', text: 'الطالبة' }], fallback: '' } : {}) };
 }
