@@ -21,16 +21,10 @@ export default function CertificateAppearanceControls({ field, isAr, onChange }:
     <p className="text-xs text-[var(--color-text-muted)]">{t('الموضع هو نقطة الارتكاز. اختيار RTL يثبت الحافة اليمنى فيتوسع النص يسارًا عند إضافة حروف، واختيار LTR يثبت الحافة اليسرى فيتوسع يمينًا؛ ويمكنك تغيير الارتكاز يدويًا (مثل التوسيط) من خيار «الارتكاز واتجاه التوسع». يُصغّر الخط عند تجاوز أقصى عرض.', 'The position is the anchor. Choosing RTL pins the right edge so the text grows to the left as letters are added; choosing LTR pins the left edge so it grows to the right. You can still override the anchor (e.g. centered) with “Anchor and text growth”. Text shrinks when it exceeds the maximum width.')}</p>
   </div>;
   return <div className="space-y-3 text-sm">
-    {([
-      ['qrForeground', 'لون الرمز', 'QR foreground', '#000000'],
-    ] as const).map(([key, ar, en, fallback]) => <label key={key} className="flex items-center justify-between gap-2"><span>{t(ar, en)}</span><input type="color" value={field[key] ?? fallback} onChange={e => onChange({ [key]: e.target.value })} /></label>)}
-    <p>{t('خلفية QR شفافة دائمًا مع إطار أبيض.', 'QR backgrounds are always transparent with a white border.')}</p>
-    <label className="block space-y-1"><span>{t('شكل الإطار', 'Frame shape')}</span><select className={input} value={field.qrShape ?? 'square'} onChange={e => onChange({ qrShape: e.target.value as TemplateField['qrShape'] })}>
-      <option value="square">{t('مربع', 'Square')}</option><option value="rounded">{t('زوايا مستديرة', 'Rounded corners')}</option><option value="circle">{t('دائرة', 'Circle')}</option>
-    </select></label>
-    {([['qrBorderWidth', 'سُمك الإطار (نقطة)', 'Border width (points)', 8], ['qrPadding', 'المسافة الداخلية (نقطة)', 'Padding (points)', 24]] as const).map(([key, ar, en, max]) => <label key={key} className="block space-y-1"><span>{t(ar, en)}</span><input className={input} type="number" min={key === 'qrBorderWidth' ? 2 : 0} max={max} step={.5} value={key === 'qrBorderWidth' ? Math.max(2, field[key] ?? 2) : field[key] ?? 0} onChange={e => { const value = Number(e.target.value); if (value >= (key === 'qrBorderWidth' ? 2 : 0) && value <= max) onChange({ [key]: value }); }} /></label>)}
+    <p>{t('نمط QR أبيض بخلفية شفافة، بدون إطار خارجي.', 'The QR pattern is white on a transparent background, without an outer frame.')}</p>
+    <label className="block space-y-1"><span>{t('المسافة الداخلية (نقطة)', 'Padding (points)')}</span><input className={input} type="number" min={0} max={24} step={.5} value={field.qrPadding ?? 0} onChange={e => { const value = Number(e.target.value); if (value >= 0 && value <= 24) onChange({ qrPadding: value }); }} /></label>
     <label className="block space-y-1"><span>{t('تصحيح أخطاء QR', 'QR error correction')}</span><select className={input} value={field.qrLevel ?? 'M'} onChange={e => onChange({ qrLevel: e.target.value as TemplateField['qrLevel'] })}>{['L', 'M', 'Q', 'H'].map(level => <option key={level}>{level}</option>)}</select></label>
-    {qrGeometry(field).inner < 12 && <p role="alert" className="text-red-600">{t('كبّر الرمز أو قلّل الإطار والمسافة الداخلية.', 'Increase QR size or reduce border and padding.')}</p>}
-    <p className="text-xs text-[var(--color-text-muted)]">{t('يبقى الرمز مربعًا داخل الإطار مع مسافة QR الآمنة. جرّب مسح ملف PDF للتأكد من وضوح الرمز فوق خلفية الشهادة.', 'The code stays square inside the frame with its QR quiet zone. Test-scan the PDF to check contrast against the certificate background.')}</p>
+    {qrGeometry(field).inner < 12 && <p role="alert" className="text-red-600">{t('كبّر الرمز أو قلّل المسافة الداخلية.', 'Increase QR size or reduce padding.')}</p>}
+    <p className="text-xs text-[var(--color-text-muted)]">{t('جرّب مسح ملف PDF للتأكد من وضوح الرمز الأبيض فوق خلفية الشهادة.', 'Test-scan the PDF to check the white QR pattern against the certificate background.')}</p>
   </div>;
 }

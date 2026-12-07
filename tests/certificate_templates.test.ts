@@ -8,11 +8,12 @@ test('Arabic-only names reject mixed-language input', () => {
   assert.equal(arabicTemplateName('   '), false);
 });
 
-test('certificate QR uses transparent backgrounds and a white border', () => {
+test('certificate QR uses a white pattern, transparent background and no border', () => {
   const field = newField('certificate.QR');
   assert.equal(field.qrBackgroundOpacity, 0);
   assert.equal(field.qrBorderColor, '#ffffff');
-  assert.equal(field.qrBorderWidth, 2);
+  assert.equal(field.qrForeground, '#ffffff');
+  assert.equal(field.qrBorderWidth, 0);
   assert.deepEqual(qrGeometry({ ...field, qrBorderWidth: 0 }), qrGeometry(field));
 });
 
@@ -57,9 +58,10 @@ test('preview only asks for used sources, including condition and QR dependencie
   assert.equal(fieldText(newField('event.title'), { 'event.name': 'Workshop' }), 'Workshop');
 });
 
-test('circular QR frame contains the square code without clipping its corners', () => {
+test('legacy frame settings do not affect borderless QR geometry', () => {
   const field = { ...newField('certificate.QR'), qrShape: 'circle' as const, qrSize: 120, qrBorderWidth: 3, qrPadding: 5 };
   const { inset, inner } = qrGeometry(field);
-  assert.ok(inner * Math.sqrt(2) < 120 - 6);
+  assert.equal(inner, 110);
+  assert.equal(inset, 5);
   assert.ok(Math.abs(inset * 2 + inner - 120) < 1e-8);
 });

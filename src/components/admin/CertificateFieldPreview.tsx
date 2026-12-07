@@ -18,16 +18,12 @@ export default function CertificateFieldPreview({ field, values, height, selecte
   }, [value, field.fontSize, field.bold, field.direction]);
   const x = field.x * 842 / 100, y = field.y * height / 100;
   if (field.source === 'certificate.QR') {
-    const size = field.qrSize ?? 80, border = Math.max(2, field.qrBorderWidth ?? 2);
+    const size = field.qrSize ?? 80;
     const left = x - (field.align === 'left' ? 0 : field.align === 'right' ? size : size / 2);
     const { inset, inner } = qrGeometry(field);
-    const shape = (fill: string, opacity: number, stroke: string, strokeWidth: number) => field.qrShape === 'circle'
-      ? <circle cx={size / 2} cy={size / 2} r={(size - border) / 2} fill={fill} fillOpacity={opacity} stroke={stroke} strokeWidth={strokeWidth} />
-      : <rect x={border / 2} y={border / 2} width={size - border} height={size - border} rx={field.qrShape === 'rounded' ? size * .12 : 0} fill={fill} fillOpacity={opacity} stroke={stroke} strokeWidth={strokeWidth} />;
     return <g transform={`translate(${left}, ${y - size / 2})`}>
-      {shape('none', 0, '#ffffff', border)}
       {inner >= 12 && value && <svg x={inset} y={inset} width={inner} height={inner} viewBox={`0 0 ${inner} ${inner}`}>
-        <QRCodeSVG value={value} size={inner} bgColor="transparent" fgColor={field.qrForeground ?? '#000000'} level={field.qrLevel ?? 'M'} marginSize={4} boostLevel={false} />
+        <QRCodeSVG value={value} size={inner} bgColor="transparent" fgColor="#ffffff" level={field.qrLevel ?? 'M'} marginSize={4} boostLevel={false} />
       </svg>}
       <rect width={size} height={size} fill="transparent" stroke={selected ? '#38bdf8' : 'none'} strokeWidth={2} />
     </g>;
