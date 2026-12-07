@@ -8,6 +8,7 @@ import { arabicTemplateName, fieldGroups, newField, sources, testSources, type C
 import TemplateDialog from './TemplateDialog';
 import CertificateFieldPreview from './CertificateFieldPreview';
 import CertificateAppearanceControls from './CertificateAppearanceControls';
+import PowerPointQRPlacement from './PowerPointQRPlacement';
 
 const input = 'w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-2.5 text-sm';
 const button = 'inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--color-border)] px-4 py-2.5 text-sm font-bold disabled:opacity-40';
@@ -114,7 +115,7 @@ export default function CertificateTemplateEditor({ initial, isAr, canReview, ca
         <div className="space-y-3 rounded-xl border border-[var(--color-border)] p-4 text-sm">
           <p>{t('ضع المتغيرات داخل مربعات النص في PowerPoint، ثم ارفع الملف. يحتفظ القالب بالتنسيق والمواضع ويصدر عبر LibreOffice.', 'Place variables inside PowerPoint text boxes, then upload the file. The template keeps its formatting and placement and exports through LibreOffice.')}</p>
           <p dir="ltr"><code>{'{{student.name}}'}</code> · <code>{'{{event.name}}'}</code> · <code>{'{{event.date}}'}</code> · <code>{'{{certificate.UUID}}'}</code></p>
-          <p>{t('لإضافة QR اختياري: ضع {{certificate.QR}} وحده في مربع نص؛ يحدد حجم المربع وموضعه مكان الصورة. لتغيير التصميم عدّل الملف وأعد رفعه.', 'For an optional QR image, put {{certificate.QR}} alone in a text box; its size and position define the image. To change the design, edit the file and upload it again.')}</p>
+          <p>{t('لإضافة QR اختياري: ضع {{certificate.QR}} وحده في مربع نص. يمكنك ضبط مقاس الرمز وموضعه بدقة في خطوة الاختبار والمراجعة.', 'For an optional QR image, put {{certificate.QR}} alone in a text box. Set its exact size and position in Test & review.')}</p>
           <details><summary>{t('المتغيرات المتاحة', 'Available variables')}</summary><div className="flex flex-wrap gap-2 pt-3" dir="ltr">{[...sources, 'certificate.QR'].map(source => <code key={source}>{`{{${source}}}`}</code>)}</div></details>
           {powerpoint && <p role="status">{t('تم استيراد PowerPoint. المتغيرات المكتشفة:', 'PowerPoint imported. Detected variables:')} <span dir="ltr">{definition.fields.map(field => field.source).join(', ')}</span></p>}
         </div>
@@ -175,7 +176,8 @@ export default function CertificateTemplateEditor({ initial, isAr, canReview, ca
       </div>}
       {powerpoint && step === 3 && <div className="space-y-4 rounded-xl border border-[var(--color-border)] p-4">
         <h3 className="font-bold">{t('اختبار قالب PowerPoint', 'Test PowerPoint template')}</h3>
-        <p className="text-sm">{t('القيم التالية للتجربة فقط. عند الإصدار تُملأ من بيانات الفعالية والمشارك. عدّل التنسيق والمواضع في PowerPoint ثم أعد الرفع.', 'These values are for testing. Issuance fills them from the event and participant. Edit formatting and placement in PowerPoint, then upload again.')}</p>
+        {definition.fields.some(field => field.source === 'certificate.QR') && <PowerPointQRPlacement width={definition.width} height={definition.height} placement={definition.qrPlacement} isAr={isAr} disabled={busy || !canEdit} code={values['certificate.UUID']} onChange={qrPlacement => { changed(); setDefinition(previous => ({ ...previous, qrPlacement })); }} />}
+        <p className="text-sm">{t('القيم التالية للتجربة فقط. عند الإصدار تُملأ من بيانات الفعالية والمشارك. يمكن ضبط موضع QR هنا؛ لتعديل النص والتصميم عدّل PowerPoint ثم أعد الرفع.', 'These values are for testing. Issuance fills them from the event and participant. Adjust QR placement here; edit text and artwork in PowerPoint and upload again.')}</p>
         {usedSources.map(source => <label key={source} className="block space-y-1 text-sm"><span dir="ltr">{source}</span><input disabled={busy} className={input} value={values[source] || ''} maxLength={300} onChange={event => { setPdfUrl(''); setValues(previous => ({ ...previous, [source]: event.target.value })); }} /></label>)}
         <button type="button" className={primary} disabled={busy} onClick={() => void preview()}>{busy ? t('جارٍ التنفيذ…', 'Working…') : t('إنشاء نسخة PDF تجريبية', 'Generate test PDF')}</button>
         {pdfUrl && <><a href={pdfUrl} download="certificate-test.pdf" className={button}><Download size={16} />{t('تنزيل الاختبار', 'Download test')}</a><iframe title={t('نسخة PDF التجريبية', 'Test PDF')} src={pdfUrl} className="h-[540px] w-full rounded-xl border" /></>}

@@ -28,7 +28,8 @@ export interface TemplateField {
   qrBorderColor?: string; qrBorderWidth?: number; qrShape?: 'square' | 'rounded' | 'circle';
   qrPadding?: number; qrLevel?: 'L' | 'M' | 'Q' | 'H';
 }
-export interface TemplateDefinition { kind?: 'powerpoint'; presentation?: string; filename?: string; background: string; width: number; height: number; fields: TemplateField[] }
+export interface PowerPointQrPlacement { sizeMm: number; leftMm: number; topMm: number }
+export interface TemplateDefinition { kind?: 'powerpoint'; presentation?: string; filename?: string; qrPlacement?: PowerPointQrPlacement; background: string; width: number; height: number; fields: TemplateField[] }
 export interface CertificateTemplate {
   id: string; nameAr: string; status: 'draft' | 'approved'; revision: number;
   createdBy: string; approvedBy?: string; approvedAt?: string; updatedAt?: string; definition: TemplateDefinition;
