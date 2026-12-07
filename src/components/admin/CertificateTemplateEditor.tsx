@@ -31,6 +31,7 @@ export default function CertificateTemplateEditor({ initial, isAr, canReview, ca
   const dragging = useRef<string | null>(null);
   const uploading = useRef(0);
   const active = definition.fields.find(field => field.id === selected) || definition.fields[0];
+  const powerpoint = definition.kind === 'powerpoint';
   const usedSources = testSources(definition.fields);
   useEffect(() => () => { if (pdfUrl) URL.revokeObjectURL(pdfUrl); }, [pdfUrl]);
   const changed = () => { setDirty(true); setPdfUrl(''); setError(''); };
@@ -44,17 +45,27 @@ export default function CertificateTemplateEditor({ initial, isAr, canReview, ca
   const upload = async (file?: File) => {
     if (!file) return;
     const request = ++uploading.current;
+    setBusy(true);
     try {
+      if (/\.pptx?$/i.test(file.name)) {
+        if (file.size > 3 * 1024 * 1024) throw new Error(t('اختر ملفًا بحجم أقل من ٣ ميجابايت.', 'Choose a file under 3 MB.'));
+        const encoded = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = reject; reader.readAsDataURL(file); });
+        const result = await apiSend<{ definition: TemplateDefinition }>('POST', '/api/admin/templates/import-powerpoint', { filename: file.name, file: encoded });
+        if (request !== uploading.current) return;
+        changed(); setDefinition(result.definition); setSelected('');
+        return;
+      }
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 3 * 1024 * 1024) throw new Error(t('اختر PNG أو JPG أو WebP بحجم أقل من ٣ ميجابايت.', 'Choose PNG, JPG or WebP under 3 MB.'));
       const background = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(file); });
       const image = new Image(); image.src = background; await image.decode();
       if (image.width < 100 || image.height < 100 || image.width * image.height > 20_000_000) throw new Error(t('الحد الأدنى ١٠٠ بكسل لكل ضلع والحد الأقصى ٢٠ ميجابكسل.', 'Minimum 100 pixels per side; maximum 20 megapixels.'));
       if (request !== uploading.current) return;
-      changed(); setDefinition(previous => ({ ...previous, background, width: image.width, height: image.height }));
+      changed(); setDefinition(previous => ({ background, width: image.width, height: image.height, fields: previous.kind === 'powerpoint' ? [] : previous.fields }));
     } catch (reason) { setError(reason instanceof Error ? reason.message : t('تعذر قراءة الملف', 'Unable to read file')); }
+    finally { if (request === uploading.current) setBusy(false); }
   };
   const validateStage = () => {
-    if (!arabicTemplateName(nameAr) || !definition.background) { setError(t('أدخل اسمًا بالعربية فقط وارفع الشهادة الفارغة.', 'Enter an Arabic-only name and upload the blank certificate.')); return false; }
+    if (!arabicTemplateName(nameAr) || !(powerpoint ? definition.presentation : definition.background)) { setError(t('أدخل اسمًا بالعربية فقط وارفع قالب الشهادة.', 'Enter an Arabic-only name and upload the certificate template.')); return false; }
     if (step > 0 && !definition.fields.length) { setError(t('أضف متغيرًا واحدًا على الأقل.', 'Add at least one variable.')); return false; }
     setError(''); return true;
   };
@@ -90,18 +101,25 @@ export default function CertificateTemplateEditor({ initial, isAr, canReview, ca
   const close = () => { if (!busy && (!dirty || window.confirm(t('إغلاق المحرر وفقدان التغييرات غير المحفوظة؟', 'Close and discard unsaved changes?')))) onClose(); };
   return <TemplateDialog title={t('محرر قالب الشهادة', 'Certificate template studio')} onClose={close}>
     <div dir={isAr ? 'rtl' : 'ltr'} className="space-y-6">
-      <nav aria-label={t('مراحل إنشاء القالب', 'Template creation stages')} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <nav aria-label={t('مراحل إنشاء القالب', 'Template creation stages')} className={`grid grid-cols-2 gap-2 ${powerpoint ? '' : 'sm:grid-cols-4'}`}>
         {[t('الشهادة الفارغة', 'Blank certificate'), t('المتغيرات والشروط', 'Variables & logic'), t('تحديد المواضع', 'Placement'), t('اختبار ومراجعة', 'Test & review')].map((label, index) =>
-          <button key={label} disabled={busy || index > step + 1} aria-current={step === index ? 'step' : undefined} onClick={() => { if (index < step || validateStage()) setStep(index); }} className={`${button} ${step === index ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]' : 'text-[var(--color-text-muted)]'}`}><span>{index + 1}.</span>{label}</button>)}
+          <button key={label} hidden={powerpoint && (index === 1 || index === 2)} disabled={busy || (!powerpoint && index > step + 1)} aria-current={step === index ? 'step' : undefined} onClick={() => { if (index < step || validateStage()) setStep(index); }} className={`${button} ${step === index ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]' : 'text-[var(--color-text-muted)]'}`}><span>{powerpoint && index === 3 ? 2 : index + 1}.</span>{label}</button>)}
       </nav>
       <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm">{t('يُحفظ القالب كمسودة قابلة للاختبار. يلزم اعتماد الفريق التقني أو حامل شارة Technician قبل الاستخدام العام. أي تعديل يلغي الاعتماد السابق.', 'Templates save as testable drafts. Technical-team or Technician approval is required for global use. Editing requires a fresh approval.')}</div>
       {error && <p role="alert" className="rounded-xl bg-red-500/10 p-4 text-red-600">{error}</p>}
       <fieldset disabled={busy || !canEdit} className={step === 0 ? 'space-y-5' : 'hidden'}>
         <label className="block space-y-2"><span>{t('اسم القالب (بالعربية فقط)', 'Template name (Arabic only)')}</span><input dir="rtl" maxLength={120} className={input} value={nameAr} onChange={event => { changed(); setName(event.target.value); }} placeholder="شهادة حضور ورشة عمل" /></label>
-        <label className="flex cursor-pointer flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-surface-2)] p-10 text-center"><Upload size={30} /><span className="font-bold">{t('رفع الشهادة الفارغة', 'Upload blank certificate')}</span><span className="text-sm text-[var(--color-text-muted)]">PNG / JPG / WebP · {t('حتى ٣ ميجابايت', 'up to 3 MB')}</span><input aria-label={t('ملف الشهادة الفارغة', 'Blank certificate file')} type="file" accept="image/png,image/jpeg,image/webp" onChange={event => void upload(event.target.files?.[0])} /></label>
+        <label className="flex cursor-pointer flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-surface-2)] p-10 text-center"><Upload size={30} /><span className="font-bold">{t('رفع الشهادة الفارغة', 'Upload blank certificate')}</span><span className="text-sm text-[var(--color-text-muted)]">PPT / PPTX / PNG / JPG / WebP · {t('حتى ٣ ميجابايت', 'up to 3 MB')}</span><input aria-label={t('ملف الشهادة الفارغة', 'Blank certificate file')} type="file" accept=".ppt,.pptx,image/png,image/jpeg,image/webp" onChange={event => void upload(event.target.files?.[0])} /></label>
         {definition.background && <img src={definition.background} alt={t('الشهادة الفارغة', 'Blank certificate')} className="mx-auto max-h-72 rounded-xl border" />}
+        <div className="space-y-3 rounded-xl border border-[var(--color-border)] p-4 text-sm">
+          <p>{t('ضع المتغيرات داخل مربعات النص في PowerPoint، ثم ارفع الملف. يحتفظ القالب بالتنسيق والمواضع ويصدر عبر LibreOffice.', 'Place variables inside PowerPoint text boxes, then upload the file. The template keeps its formatting and placement and exports through LibreOffice.')}</p>
+          <p dir="ltr"><code>{'{{student.name}}'}</code> · <code>{'{{event.name}}'}</code> · <code>{'{{event.date}}'}</code> · <code>{'{{certificate.UUID}}'}</code></p>
+          <p>{t('لإضافة QR اختياري: ضع {{certificate.QR}} وحده في مربع نص؛ يحدد حجم المربع وموضعه مكان الصورة. لتغيير التصميم عدّل الملف وأعد رفعه.', 'For an optional QR image, put {{certificate.QR}} alone in a text box; its size and position define the image. To change the design, edit the file and upload it again.')}</p>
+          <details><summary>{t('المتغيرات المتاحة', 'Available variables')}</summary><div className="flex flex-wrap gap-2 pt-3" dir="ltr">{[...sources, 'certificate.QR'].map(source => <code key={source}>{`{{${source}}}`}</code>)}</div></details>
+          {powerpoint && <p role="status">{t('تم استيراد PowerPoint. المتغيرات المكتشفة:', 'PowerPoint imported. Detected variables:')} <span dir="ltr">{definition.fields.map(field => field.source).join(', ')}</span></p>}
+        </div>
       </fieldset>
-      {step === 1 && <fieldset disabled={busy || !canEdit} className="space-y-4">
+      {step === 1 && !powerpoint && <fieldset disabled={busy || !canEdit} className="space-y-4">
         <p className="text-sm text-[var(--color-text-muted)]">{t('أضف المتغيرات أو عبارات بشروط. أول شرط مطابق يحدد النص، وإلا يُستخدم النص البديل.', 'Add variables or conditional text. The first matching rule wins; otherwise the fallback appears.')}</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{fieldGroups.map(group => <section key={group.id} className="rounded-2xl border border-[var(--color-border)] p-4 space-y-3">
           <h3 className="font-bold">{t(group.ar, group.en)}</h3>
@@ -119,7 +137,7 @@ export default function CertificateTemplateEditor({ initial, isAr, canReview, ca
           </div>}
         </section>)}
       </fieldset>}
-      {step >= 2 && <div className="grid items-start gap-5 lg:grid-cols-[280px_1fr]">
+      {step >= 2 && !powerpoint && <div className="grid items-start gap-5 lg:grid-cols-[280px_1fr]">
         <div className="space-y-4">
           {step === 2 ? <fieldset disabled={busy || !canEdit} className="space-y-4">
             <label className="block space-y-2"><span>{t('المتغير المحدد', 'Selected variable')}</span><select className={input} value={active?.id || ''} onChange={event => setSelected(event.target.value)}>{definition.fields.map(field => <option key={field.id} value={field.id}>{field.label}</option>)}</select></label>
@@ -155,10 +173,17 @@ export default function CertificateTemplateEditor({ initial, isAr, canReview, ca
           {pdfUrl && <iframe title={t('نسخة PDF التجريبية', 'Test PDF')} src={pdfUrl} className="h-[420px] w-full rounded-xl border" />}
         </div>
       </div>}
+      {powerpoint && step === 3 && <div className="space-y-4 rounded-xl border border-[var(--color-border)] p-4">
+        <h3 className="font-bold">{t('اختبار قالب PowerPoint', 'Test PowerPoint template')}</h3>
+        <p className="text-sm">{t('القيم التالية للتجربة فقط. عند الإصدار تُملأ من بيانات الفعالية والمشارك. عدّل التنسيق والمواضع في PowerPoint ثم أعد الرفع.', 'These values are for testing. Issuance fills them from the event and participant. Edit formatting and placement in PowerPoint, then upload again.')}</p>
+        {usedSources.map(source => <label key={source} className="block space-y-1 text-sm"><span dir="ltr">{source}</span><input disabled={busy} className={input} value={values[source] || ''} maxLength={300} onChange={event => { setPdfUrl(''); setValues(previous => ({ ...previous, [source]: event.target.value })); }} /></label>)}
+        <button type="button" className={primary} disabled={busy} onClick={() => void preview()}>{busy ? t('جارٍ التنفيذ…', 'Working…') : t('إنشاء نسخة PDF تجريبية', 'Generate test PDF')}</button>
+        {pdfUrl && <><a href={pdfUrl} download="certificate-test.pdf" className={button}><Download size={16} />{t('تنزيل الاختبار', 'Download test')}</a><iframe title={t('نسخة PDF التجريبية', 'Test PDF')} src={pdfUrl} className="h-[540px] w-full rounded-xl border" /></>}
+      </div>}
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border)] pt-5">
-        <button type="button" className={button} disabled={busy || step === 0} onClick={() => setStep(step - 1)}>{t('السابق', 'Back')}</button>
+        <button type="button" className={button} disabled={busy || step === 0} onClick={() => setStep(powerpoint ? 0 : step - 1)}>{t('السابق', 'Back')}</button>
         <div className="flex flex-wrap gap-2">
-          {step < 3 ? <button type="button" className={primary} disabled={busy} onClick={() => { if (validateStage()) { if (step === 1 && !selected) setSelected(definition.fields[0]?.id || ''); setStep(step + 1); } }}>{t('التالي', 'Continue')}</button> : <>
+          {step < 3 ? <button type="button" className={primary} disabled={busy} onClick={() => { if (validateStage()) { if (step === 1 && !selected) setSelected(definition.fields[0]?.id || ''); setStep(powerpoint ? 3 : step + 1); } }}>{t('التالي', 'Continue')}</button> : <>
             {canEdit && <button type="button" className={primary} disabled={busy} onClick={() => void save()}><Check size={16} />{busy ? t('جارٍ التنفيذ…', 'Working…') : canReview ? t('حفظ', 'Save') : t('حفظ كمسودة للمراجعة', 'Submit draft for review')}</button>}
             {canReview && initial?.status === 'draft' && <button type="button" className={button} disabled={busy || dirty || !pdfUrl} title={t('اختبر النسخة المحفوظة قبل اعتمادها', 'Test the saved revision before approval')} onClick={() => void approve()}><ShieldCheck size={16} />{t('اعتماد للاستخدام العام', 'Approve for global use')}</button>}
             {canReview && initial?.status === 'draft' && (dirty || !pdfUrl) && <span className="basis-full text-xs text-[var(--color-text-muted)]">{dirty ? t('احفظ التعديلات أولًا ثم اختبر النسخة المحفوظة.', 'Save your changes first, then test the saved revision.') : t('لتفعيل الاعتماد: أنشئ نسخة PDF تجريبية من الخطوة السابقة.', 'To enable approval: generate a test PDF in the previous step.')}</span>}
