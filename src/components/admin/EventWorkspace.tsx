@@ -49,7 +49,6 @@ export default function EventWorkspace({ children }: { children: React.ReactNode
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
     apiGet<PlatformEvent>(`/api/admin/events/${encodeURIComponent(id)}`).then(data => {
       if (!active) return;
       setLoading(false); setError(null); setEvent(data);
@@ -62,7 +61,7 @@ export default function EventWorkspace({ children }: { children: React.ReactNode
     return () => { active = false; };
   }, [id, isAr, revision]);
 
-  if (loading) return <AdminLoading />;
+  if (loading || (event && String(event.id) !== id)) return <AdminLoading />;
   if (error || !event) return <AdminError message={error || 'Event unavailable'} retry={() => { setLoading(true); setRevision(value => value + 1); }} />;
 
   const base = '/admin/events/' + id;
