@@ -41,6 +41,11 @@ export default function EventWorkspace({ children }: { children: React.ReactNode
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const refresh = () => setRevision(previous => previous + 1);
+    window.addEventListener('ieee-attendance-updated', refresh);
+    return () => window.removeEventListener('ieee-attendance-updated', refresh);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -66,6 +71,7 @@ export default function EventWorkspace({ children }: { children: React.ReactNode
     { path: '/edit', label: isAr ? 'تفاصيل الفعالية' : 'Event details' },
     { path: '/registrations', label: (event.requiresRegistration === false || event.type === 'Booth') ? (isAr ? 'سجل الحضور والزوار' : 'Attendance & Visitors') : (isAr ? 'التسجيلات والحضور' : 'Registrations & Attendance') },
     { path: '/checkin-desk', label: isAr ? 'التحضير' : 'Check-in desk' },
+    { path: '/attendees', label: isAr ? 'الحضور والاستيراد' : 'Attendees & import' },
     { path: '/certificates', label: isAr ? 'الشهادات' : 'Certificates' },
     { path: '/feedback', label: isAr ? 'التقييمات' : 'Feedback' },
   ];

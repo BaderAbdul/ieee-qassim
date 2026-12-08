@@ -1,7 +1,8 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { apiSend } from '@/lib/backend';
 import type { PowerPointQrPlacement } from '@/lib/certificateTemplates';
 
 const input = 'w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-2 text-sm';
@@ -23,15 +24,34 @@ function MillimetreInput({ value, min, max, onChange }: { value: number; min: nu
   }} />;
 }
 
-export default function PowerPointQRPlacement({ width, height, placement, isAr, disabled, code, onChange }: {
+export default function PowerPointQRPlacement({ width, height, placement, isAr, disabled, code, presentation, values, onChange }: {
   width: number; height: number; placement?: PowerPointQrPlacement; isAr: boolean; disabled: boolean;
-  code: string; onChange: (placement?: PowerPointQrPlacement) => void;
+  code: string; presentation: string; values: Record<string, string>; onChange: (placement?: PowerPointQrPlacement) => void;
 }) {
   const t = (ar: string, en: string) => isAr ? ar : en;
   const slideWidth = width / 36000, slideHeight = height / 36000;
   const maxSize = floor(Math.min(100, slideWidth, slideHeight));
   const stage = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  const [background, setBackground] = useState<{ key: readonly [string, string, number]; image?: string; slideNumber?: number; error?: string }>();
+  const valueKey = JSON.stringify(values);
+  const backgroundKey = useMemo(() => [presentation, valueKey, refresh] as const, [presentation, valueKey, refresh]);
+  const enabled = !!placement;
+  useEffect(() => {
+    if (!enabled || !presentation) return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await apiSend<{ image: string; slideNumber: number }>('POST', '/api/admin/templates/qr-background', {
+          definition: { kind: 'powerpoint', presentation }, values: JSON.parse(valueKey),
+        });
+        if (active) setBackground({ key: backgroundKey, ...result });
+      } catch (error) { if (active) setBackground({ key: backgroundKey, error: error instanceof Error ? error.message : 'Preview failed' }); }
+    }, 350);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [enabled, presentation, valueKey, backgroundKey]);
+  const currentBackground = background?.key === backgroundKey ? background : undefined;
   const update = (patch: Partial<PowerPointQrPlacement>) => {
     if (disabled || !placement) return;
     const sizeMm = Math.min(maxSize, Math.max(10, Math.round((patch.sizeMm ?? placement.sizeMm) * 10) / 10));
@@ -72,17 +92,18 @@ export default function PowerPointQRPlacement({ width, height, placement, isAr, 
         ['bottom-left', 'أسفل اليسار', 'Bottom left'], ['bottom-right', 'أسفل اليمين', 'Bottom right'], ['center', 'الوسط', 'Center'],
       ] as const).map(([corner, ar, en]) => <button key={corner} type="button" className={button} onClick={() => preset(corner)}>{t(ar, en)}</button>)}</div>
       <div className="mx-auto w-full max-w-xl space-y-2" dir="ltr">
-        <svg ref={stage} viewBox={`0 0 ${slideWidth} ${slideHeight}`} style={{ aspectRatio: `${slideWidth} / ${slideHeight}` }} className="block w-full touch-none rounded-lg bg-slate-800" aria-label={t('دليل موضع QR: اسحب الرمز لتحريكه', 'QR position guide: drag the code to move it')}
+        {!currentBackground ? <p role="status" className="rounded-lg bg-[var(--color-surface-2)] p-8 text-center">{t('جارٍ إنشاء خلفية الشهادة الفعلية…', 'Rendering the actual certificate background…')}</p> : currentBackground.error ? <div role="alert" className="space-y-2 p-4"><p>{currentBackground.error}</p><button type="button" className={button} onClick={() => setRefresh(previous => previous + 1)}>{t('إعادة تحميل الخلفية', 'Reload background')}</button></div> : <svg ref={stage} viewBox={`0 0 ${slideWidth} ${slideHeight}`} style={{ aspectRatio: `${slideWidth} / ${slideHeight}` }} className="block w-full touch-none rounded-lg border border-[var(--color-border)]" aria-label={t('خلفية الشهادة الفعلية: اسحب QR لتحديد موضعه', 'Actual certificate background: drag the QR to position it')}
           onPointerMove={event => { if (!drag.current || disabled) return; const current = point(event.clientX, event.clientY); update({ leftMm: current.x - drag.current.x, topMm: current.y - drag.current.y }); }}
           onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
+          <image href={currentBackground.image} x={0} y={0} width={slideWidth} height={slideHeight} preserveAspectRatio="none" />
           <g transform={`translate(${placement.leftMm}, ${placement.topMm})`} style={{ cursor: disabled ? 'default' : 'move' }} tabIndex={disabled ? -1 : 0} role="button" aria-label={t('موضع QR. استخدم الأسهم للتحريك بمقدار ١ مم.', 'QR position. Use arrow keys to move by 1 mm.')}
             onKeyDown={event => { const moves: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }; const move = moves[event.key]; if (move) { event.preventDefault(); update({ leftMm: placement.leftMm + move[0], topMm: placement.topMm + move[1] }); } }}
             onPointerDown={event => { if (disabled) return; const current = point(event.clientX, event.clientY); drag.current = { x: current.x - placement.leftMm, y: current.y - placement.topMm }; stage.current?.setPointerCapture(event.pointerId); }}>
             <QRCodeSVG value={`https://www.ieeequ.online/ar/verify/${code || 'example'}`} size={placement.sizeMm} bgColor="transparent" fgColor="#ffffff" level="M" marginSize={4} boostLevel={false} />
             <rect width={placement.sizeMm} height={placement.sizeMm} fill="transparent" stroke="#38bdf8" strokeWidth={.3} strokeDasharray="1 1" />
           </g>
-        </svg>
-        <p className="text-xs text-[var(--color-text-muted)]">{t('دليل للموضع فقط؛ الإطار الأزرق لا يظهر في الشهادة. استخدم PDF لرؤية الرمز فوق التصميم الفعلي.', 'Position guide only; the blue guide does not print. Use the PDF preview to see the QR on the actual design.')} {slideWidth.toFixed(1)} × {slideHeight.toFixed(1)} mm</p>
+        </svg>}
+        <p className="text-xs text-[var(--color-text-muted)]">{t('خلفية الشهادة مع بيانات التجربة؛ الإطار الأزرق لا يُطبع.', 'Actual certificate background with test values; the blue guide does not print.')} {currentBackground?.slideNumber && `${t('الشريحة', 'Slide')} ${currentBackground.slideNumber} · `}{slideWidth.toFixed(1)} × {slideHeight.toFixed(1)} mm</p>
       </div>
       <p className="text-xs text-[var(--color-text-muted)]">{t('اترك {{certificate.QR}} في الشريحة كعلامة فقط. الإعدادات هنا تتجاوز مربع النص في كل شريحة تحتوي الرمز. استخدم علامة QR واحدة لكل شريحة.', 'Keep {{certificate.QR}} on the slide as a marker. These settings override its text box on every slide containing the marker. Use one QR marker per slide.')}</p>
     </>}
