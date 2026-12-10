@@ -8,6 +8,7 @@ import type { PowerPointQrPlacement } from '@/lib/certificateTemplates';
 const input = 'w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-2)] px-3 py-2 text-sm';
 const button = 'rounded-xl border border-[var(--color-border)] px-3 py-2 text-sm disabled:opacity-40';
 const floor = (value: number) => Math.floor((value + 1e-8) * 10) / 10;
+const precise = (value: number) => Math.round(value * 1000) / 1000;
 
 function MillimetreInput({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (value: number) => void }) {
   const [{ source, draft }, setDraft] = useState({ source: value, draft: String(value) });
@@ -17,7 +18,7 @@ function MillimetreInput({ value, min, max, onChange }: { value: number; min: nu
     const next = Math.min(max, Math.max(min, Number.isFinite(parsed) ? parsed : value));
     setDraft({ source: value, draft: String(next) }); onChange(next);
   };
-  return <input className={input} type="number" min={min} max={max} step={.1} value={draft} onBlur={commit} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} onChange={event => {
+  return <input className={input} type="number" min={min} max={max} step="any" value={draft} onBlur={commit} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} onChange={event => {
     setDraft({ source: value, draft: event.target.value });
     const parsed = Number(event.target.value);
     if (event.target.value !== '' && Number.isFinite(parsed) && parsed >= min && parsed <= max) onChange(parsed);
@@ -56,8 +57,8 @@ export default function PowerPointQRPlacement({ width, height, placement, isAr, 
     if (disabled || !placement) return;
     const sizeMm = Math.min(maxSize, Math.max(10, Math.round((patch.sizeMm ?? placement.sizeMm) * 10) / 10));
     onChange({ sizeMm,
-      leftMm: Math.min(floor(slideWidth - sizeMm), Math.max(0, Math.round((patch.leftMm ?? placement.leftMm) * 10) / 10)),
-      topMm: Math.min(floor(slideHeight - sizeMm), Math.max(0, Math.round((patch.topMm ?? placement.topMm) * 10) / 10)),
+      leftMm: Math.min(slideWidth - sizeMm, Math.max(0, precise(patch.leftMm ?? placement.leftMm))),
+      topMm: Math.min(slideHeight - sizeMm, Math.max(0, precise(patch.topMm ?? placement.topMm))),
     });
   };
   const preset = (corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center') => {
@@ -82,11 +83,14 @@ export default function PowerPointQRPlacement({ width, height, placement, isAr, 
     }} />{t('تحديد الحجم والموضع بشكل مستقل عن مربع النص', 'Set size and position independently of the text box')}</label>
     {!placement ? <p className="text-xs text-[var(--color-text-muted)]">{t('حاليًا يتبع الرمز مربع {{certificate.QR}} في الملف: مربع بحجم الضلع الأقصر، في وسط مربع النص.', 'Currently follows the {{certificate.QR}} text box: a square fitted to its shorter side and centered in the box.')}</p> : <>
       <p className="text-xs text-[var(--color-text-muted)]">{t('الأبعاد تشمل المسافة الشفافة الآمنة حول الرمز. اليسار والأعلى من حافة الشريحة، وليس من مركز الرمز. المقاس المقترح للبدء ٢٥ مم.', 'Size includes the transparent quiet zone. Left and top measure from the slide edge to the QR square, not its center. Start with 25 mm.')}</p>
-      <div className="grid gap-3 sm:grid-cols-3">{([
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{([
         ['sizeMm', 'الحجم (مم)', 'Size (mm)', 10, maxSize],
-        ['leftMm', 'من اليسار (مم)', 'From left (mm)', 0, floor(slideWidth - placement.sizeMm)],
-        ['topMm', 'من الأعلى (مم)', 'From top (mm)', 0, floor(slideHeight - placement.sizeMm)],
-      ] as const).map(([key, ar, en, min, max]) => <label key={key} className="block space-y-1 text-sm"><span>{t(ar, en)}</span><MillimetreInput value={placement[key]} min={min} max={max} onChange={value => update({ [key]: value })} /></label>)}</div>
+        ['leftMm', 'من اليسار (مم)', 'From left (mm)', 0, slideWidth - placement.sizeMm],
+        ['topMm', 'من الأعلى (مم)', 'From top (mm)', 0, slideHeight - placement.sizeMm],
+      ] as const).map(([key, ar, en, min, max]) => <label key={key} className="block space-y-1 text-sm"><span>{t(ar, en)}</span><MillimetreInput value={placement[key]} min={min} max={max} onChange={value => update({ [key]: value })} /></label>)}
+        <label className="block space-y-1 text-sm"><span>{t('من الأسفل (مم)', 'From bottom (mm)')}</span><MillimetreInput value={Math.max(0, precise(slideHeight - placement.sizeMm - placement.topMm))} min={0} max={slideHeight - placement.sizeMm} onChange={value => update({ topMm: slideHeight - placement.sizeMm - value })} /></label>
+      </div>
+      <p className="text-xs text-[var(--color-text-muted)]">{t('لملامسة الحافة السفلية، اجعل «من الأسفل» ٠ مم. يشمل القياس مربع QR الكامل والمسافة الشفافة المحيطة به.', 'Set “From bottom” to 0 mm to align with the bottom edge. This measures the entire QR square, including its transparent quiet zone.')}</p>
       <div className="flex flex-wrap gap-2">{([
         ['top-left', 'أعلى اليسار', 'Top left'], ['top-right', 'أعلى اليمين', 'Top right'],
         ['bottom-left', 'أسفل اليسار', 'Bottom left'], ['bottom-right', 'أسفل اليمين', 'Bottom right'], ['center', 'الوسط', 'Center'],
